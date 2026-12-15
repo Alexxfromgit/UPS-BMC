@@ -292,8 +292,8 @@ impl Mapping {
         }
 
         let mut s = Snapshot::empty(ts);
-        s.status = status(&flags);
         let num = |t| numbers.get(&t).copied();
+        s.status = status(&flags, num(Target::Charge));
         s.battery_charge_pct = num(Target::Charge).map(to_f32);
         s.battery_runtime_s = num(Target::Runtime)
             .filter(|v| *v >= 0.0)
@@ -355,7 +355,12 @@ fn to_f32(v: f64) -> f32 {
 }
 
 /// Combines the HID status flags into NUT `ups.status`, like `usbhid-ups`.
-fn status(flags: &HashMap<Target, bool>) -> Option<UpsStatus> {
+///
+/// `Charging` is ignored once the battery is full: UPSes with a
+/// constant-charge (float) charger, such as the Eaton 5E, keep it set at 100 %,
+/// which would show a permanent "OL CHRG". NUT does the same
+/// (`mge-hid.c` `eaton_abm_check_chrg_fun`, NUT issue #3518).
+fn status(flags: &HashMap<Target, bool>, charge_pct: Option<f64>) -> Option<UpsStatus> {
     if flags.is_empty() {
         return None;
     }
@@ -373,7 +378,9 @@ fn status(flags: &HashMap<Target, bool>) -> Option<UpsStatus> {
         }
     };
     set(Target::Discharging, UpsStatus::DISCHRG);
-    set(Target::Charging, UpsStatus::CHRG);
+    if charge_pct.is_none_or(|c| c < 100.0) {
+        set(Target::Charging, UpsStatus::CHRG);
+    }
     set(Target::LowBattery, UpsStatus::LB);
     set(Target::ShutdownImminent, UpsStatus::LB);
     set(Target::ReplaceBattery, UpsStatus::RB);
@@ -397,40 +404,57 @@ mod tests {
     #[test]
     fn combines_status_flags_like_nut() {
         use Target::*;
-        assert_eq!(status(&HashMap::new()), None);
+        assert_eq!(status(&HashMap::new(), None), None);
         assert_eq!(
-            status(&flags(&[
-                (AcPresent, true),
-                (Charging, true),
-                (OutputGood, true)
-            ])),
+            status(
+                &flags(&[(AcPresent, true), (Charging, true), (OutputGood, true)]),
+                None
+            ),
             Some(UpsStatus::OL | UpsStatus::CHRG)
         );
         assert_eq!(
-            status(&flags(&[
-                (AcPresent, false),
-                (Discharging, true),
-                (LowBattery, true)
-            ])),
+            status(
+                &flags(&[(AcPresent, false), (Discharging, true), (LowBattery, true)]),
+                None
+            ),
             Some(UpsStatus::OB | UpsStatus::DISCHRG | UpsStatus::LB)
         );
         // No ACPresent usage: discharging implies on battery.
         assert_eq!(
-            status(&flags(&[(Discharging, true)])),
+            status(&flags(&[(Discharging, true)]), None),
             Some(UpsStatus::OB | UpsStatus::DISCHRG)
         );
         // ... and not discharging implies mains power (review M1-8).
         assert_eq!(
-            status(&flags(&[(Discharging, false), (Charging, true)])),
+            status(&flags(&[(Discharging, false), (Charging, true)]), None),
             Some(UpsStatus::OL | UpsStatus::CHRG)
         );
         assert_eq!(
-            status(&flags(&[
-                (AcPresent, true),
-                (Buck, true),
-                (OutputGood, false)
-            ])),
+            status(
+                &flags(&[(AcPresent, true), (Buck, true), (OutputGood, false)]),
+                None
+            ),
             Some(UpsStatus::OL | UpsStatus::TRIM | UpsStatus::OFF)
+        );
+    }
+
+    #[test]
+    fn a_full_battery_is_not_charging() {
+        use Target::*;
+        let f = flags(&[(AcPresent, true), (Charging, true)]);
+        assert_eq!(
+            status(&f, Some(100.0)),
+            Some(UpsStatus::OL),
+            "float charge at 100 %"
+        );
+        assert_eq!(
+            status(&f, Some(99.0)),
+            Some(UpsStatus::OL | UpsStatus::CHRG)
+        );
+        assert_eq!(
+            status(&f, None),
+            Some(UpsStatus::OL | UpsStatus::CHRG),
+            "charge unknown: trust the flag"
         );
     }
 

@@ -51,7 +51,8 @@ fn builds_the_expected_snapshot() {
     let m = Mapping::build(&d);
     let s = m.snapshot(&d, &reports, Utc::now());
 
-    assert_eq!(s.status, Some(UpsStatus::OL | UpsStatus::CHRG));
+    // The capture reports Charging = 1 at 100 % (float charge): not "CHRG".
+    assert_eq!(s.status, Some(UpsStatus::OL));
     assert_eq!(s.battery_charge_pct, Some(100.0));
     assert_eq!(s.battery_runtime_s, Some(16_621));
     assert_eq!(s.load_pct, Some(0.0));

@@ -75,7 +75,12 @@ This protects the PC whether or not UPS-BMC is running.
 | M2 = V2 | Outage engine, outage history, statistics, monthly report (HTML/CSV) | done |
 | M3 = V3 | Load-normalised battery degradation estimate, guided runtime test ([ADR-0004](docs/adr/0004-battery-health-estimation.md)) | done |
 | M4 = V4 | NUT source, remote collector on a Raspberry Pi (systemd, arm64 build), remote UI with API token, ntfy/Telegram/email ([ADR-0005](docs/adr/0005-remote-collector-and-nut.md), [guide](docs/raspberry-pi.md)) | done |
-| M5 | More UPS settings: output voltage, thresholds (beeper already done in M1) ([ADR-0003](docs/adr/0003-ups-configuration-writes.md)) | proposed |
+| M5 | UPS settings: output voltage, low-battery thresholds where the UPS allows them (beeper already done in M1) ([ADR-0003](docs/adr/0003-ups-configuration-writes.md)) | planned |
+| M6 | More UPS brands: Flow collections by FlowID, APC/CyberPower/Tripp Lite paths and fixes, more fixtures | planned |
+| M7 | UPS alarms (internal failure, communication lost), charger state, battery self-test where supported | planned |
+| M8 | Signed installer, sleep/resume handling, chrono → jiff, optional update hint | planned |
+
+Details: [docs/roadmap.md](docs/roadmap.md).
 
 **Polling:** each feature report takes about 44 ms on the 5E (USB control
 transfer plus UPS firmware). The collector reads the 5 live reports (status,
@@ -106,7 +111,9 @@ cargo build --release -p ups-collector -p ups-bmc
 ```
 - **`ups-bmc`** is the desktop dashboard. If the collector isn't running, it
   starts it in the background. Closing the window keeps UPS-BMC in the
-  notification area; use **Quit** in the tray menu to exit the UI.
+  notification area; use **Quit** in the tray menu to exit the UI. Starting
+  it again while it runs (e.g. from the Start Menu) shows the open window
+  instead of starting a second copy.
 - **`ups-collector`** keeps running after the UI exits, so it records data and
   outages around the clock. It polls the UPS every second, stores samples
   (kept 30 days) and events (kept forever) in

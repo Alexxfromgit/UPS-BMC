@@ -211,16 +211,7 @@ impl Store {
 
     /// Sets (or, with `None`, deletes) a `meta` value.
     pub fn set_meta(&mut self, key: &str, value: Option<String>) -> Result<()> {
-        match value {
-            Some(v) => self.conn.execute(
-                "INSERT OR REPLACE INTO meta (key, value) VALUES (?1, ?2)",
-                [key, &v],
-            )?,
-            None => self
-                .conn
-                .execute("DELETE FROM meta WHERE key = ?1", [key])?,
-        };
-        Ok(())
+        write_meta(&self.conn, key, value)
     }
 
     /// The user's estimate of the protected load (watts), if set.
@@ -246,11 +237,17 @@ impl Store {
         date: Option<NaiveDate>,
         at: Option<DateTime<Utc>>,
     ) -> Result<()> {
-        self.set_meta("battery_installed", date.map(|d| d.to_string()))?;
-        self.set_meta(
+        // Both or neither: a new date must never pair with an older exact
+        // time, or health would be measured from the wrong point.
+        let tx = self.conn.transaction()?;
+        write_meta(&tx, "battery_installed", date.map(|d| d.to_string()))?;
+        write_meta(
+            &tx,
             "battery_installed_at",
             at.filter(|_| date.is_some()).map(|t| t.to_rfc3339()),
-        )
+        )?;
+        tx.commit()?;
+        Ok(())
     }
 
     /// The exact installation time, if it was recorded with the date.
@@ -310,6 +307,19 @@ impl Store {
         }
         Ok(())
     }
+}
+
+/// Sets (or, with `None`, deletes) a `meta` value on `conn`, which may be a
+/// transaction.
+fn write_meta(conn: &rusqlite::Connection, key: &str, value: Option<String>) -> Result<()> {
+    match value {
+        Some(v) => conn.execute(
+            "INSERT OR REPLACE INTO meta (key, value) VALUES (?1, ?2)",
+            [key, &v],
+        )?,
+        None => conn.execute("DELETE FROM meta WHERE key = ?1", [key])?,
+    };
+    Ok(())
 }
 
 #[cfg(test)]
@@ -399,6 +409,24 @@ mod tests {
         assert_eq!(s.battery_installed_at().unwrap(), Some(at));
         s.set_battery_installed(None, Some(at)).unwrap();
         assert_eq!(s.battery_installed().unwrap(), None);
+        assert_eq!(s.battery_installed_at().unwrap(), None);
+    }
+
+    #[test]
+    fn battery_date_and_time_change_together() {
+        let mut s = Store::open_in_memory().unwrap();
+        let old = NaiveDate::from_ymd_opt(2024, 3, 15).unwrap();
+        s.set_battery_installed(Some(old), None).unwrap();
+        // Make the second write fail: the first must be rolled back.
+        s.conn
+            .execute_batch(
+                "CREATE TRIGGER fail_at BEFORE INSERT ON meta \
+                 WHEN NEW.key = 'battery_installed_at' BEGIN SELECT RAISE(ABORT, 'boom'); END;",
+            )
+            .unwrap();
+        let new = NaiveDate::from_ymd_opt(2026, 11, 11).unwrap();
+        assert!(s.set_battery_installed(Some(new), Some(t0())).is_err());
+        assert_eq!(s.battery_installed().unwrap(), Some(old));
         assert_eq!(s.battery_installed_at().unwrap(), None);
     }
 
