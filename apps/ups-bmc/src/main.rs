@@ -427,6 +427,13 @@ fn notify(event: &Event) {
 fn wire_settings(window: &AppWindow, collector: &Endpoint) {
     window.set_autostart_available(autostart::supported());
     window.set_autostart_on(autostart::is_enabled());
+    // It may have been changed in Task Manager meanwhile.
+    let w = window.as_weak();
+    window.on_settings_opening(move || {
+        if let Some(w) = w.upgrade() {
+            w.set_autostart_on(autostart::is_enabled());
+        }
+    });
 
     let w = window.as_weak();
     window.on_set_autostart(move |enabled| {

@@ -399,6 +399,8 @@ export component AppWindow inherits Window {
     in property <string> settings-message;
     callback set-beeper(bool);
     callback set-autostart(bool);
+    // The Settings popup is about to open (re-read state changed elsewhere).
+    callback settings-opening();
     in property <string> assumed-load-text: "not set";
     callback set-assumed-load(string);
 
@@ -607,6 +609,7 @@ export component AppWindow inherits Window {
                 width: settings-label.preferred-width + 8px;
                 mouse-cursor: pointer;
                 clicked => {
+                    root.settings-opening();
                     settings-popup.show();
                 }
                 settings-label := Text {
