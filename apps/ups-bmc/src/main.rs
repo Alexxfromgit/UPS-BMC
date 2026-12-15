@@ -11,6 +11,7 @@ mod autostart;
 mod client;
 mod health_view;
 mod launch;
+mod single_instance;
 mod ui_config;
 mod view;
 
@@ -521,6 +522,18 @@ fn wire_tray(window: &AppWindow, tray: &Tray) {
 fn main() -> Result<()> {
     let args = Args::parse();
 
+    // One UI per user: a second launch shows the running one and exits.
+    let request = if args.minimized {
+        single_instance::Request::Ping
+    } else {
+        single_instance::Request::Show
+    };
+    let guard = match single_instance::claim(request) {
+        single_instance::Instance::AlreadyRunning => return Ok(()),
+        single_instance::Instance::First(listener) => Some(listener),
+        single_instance::Instance::Unguarded => None,
+    };
+
     let window = AppWindow::new()?;
     let tray = Tray::new()?;
     let (endpoint, config_error) =
@@ -579,6 +592,18 @@ fn main() -> Result<()> {
             });
         },
     )?;
+
+    if let Some(listener) = guard {
+        let w = window.as_weak();
+        single_instance::serve(listener, move || {
+            let w = w.clone();
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(w) = w.upgrade() {
+                    let _ = w.show();
+                }
+            });
+        });
+    }
 
     tray.show()?;
     if !args.minimized {

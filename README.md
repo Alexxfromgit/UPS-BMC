@@ -106,7 +106,9 @@ cargo build --release -p ups-collector -p ups-bmc
 ```
 - **`ups-bmc`** is the desktop dashboard. If the collector isn't running, it
   starts it in the background. Closing the window keeps UPS-BMC in the
-  notification area; use **Quit** in the tray menu to exit the UI.
+  notification area; use **Quit** in the tray menu to exit the UI. Starting
+  it again while it runs (e.g. from the Start Menu) shows the open window
+  instead of starting a second copy.
 - **`ups-collector`** keeps running after the UI exits, so it records data and
   outages around the clock. It polls the UPS every second, stores samples
   (kept 30 days) and events (kept forever) in
