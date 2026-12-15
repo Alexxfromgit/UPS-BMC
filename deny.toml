@@ -8,6 +8,11 @@ all-features = true
 # RustSec advisories: vulnerabilities fail the build; unmaintained crates warn.
 unmaintained = "workspace"
 yanked = "deny"
+ignore = [
+    # chrono was declared unmaintained (all versions); there is no fixed release. Moving to jiff
+    # touches every crate's time handling, so it is planned separately (docs/roadmap.md).
+    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained; migration to jiff is planned" },
+]
 
 [licenses]
 # Permissive licenses only (UPS-BMC is a private project; revisit if published).
@@ -24,6 +29,10 @@ allow = [
     "Unicode-3.0",
     "Unlicense",
     "Zlib",
+    # Collector notifications (ADR-0005): webpki-roots (Mozilla's CA list, used by
+    # rustls for HTTPS/SMTPS) and quoted_printable (lettre's email encoding).
+    "CDLA-Permissive-2.0",
+    "0BSD",
     # Slint (UI toolkit) is used under its Royalty-free Desktop License 2.0,
     # which requires visible attribution: the AboutSlint badge in the About
     # dialog (apps/ups-bmc/ui/app.slint). Its GPL-3.0 alternative is not used.
