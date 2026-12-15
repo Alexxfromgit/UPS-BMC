@@ -4,7 +4,7 @@ name: PR title
 # feat → minor release, fix/perf/deps → patch, "!" or a BREAKING CHANGE footer → breaking.
 on:
   pull_request:
-    types: [opened, edited, reopened, synchronize]
+    types: [opened, edited, reopened, synchronize, labeled, unlabeled]
 
 permissions:
   pull-requests: read
@@ -32,6 +32,9 @@ jobs:
             chore
             style
           requireScope: false
+          # Dependabot writes "deps: Bump …"; its type prefixes come from .github/dependabot.yml.
+          ignoreLabels: |
+            dependencies
           subjectPattern: ^[a-z].+$
           subjectPatternError: >
             Start the subject "{subject}" with a lower-case letter, e.g. "feat: show the battery temperature".
