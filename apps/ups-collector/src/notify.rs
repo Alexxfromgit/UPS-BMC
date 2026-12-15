@@ -268,7 +268,26 @@ impl Notifier {
             "remote notifications enabled"
         );
         let mut rx = live.subscribe();
-        let channels: Vec<Arc<Channel>> = self.channels.into_iter().map(Arc::new).collect();
+        // One worker thread per channel sends its messages in order, retries
+        // included, so a quick outage/restore pair can't arrive reversed
+        // (review M4-3). A slow or failing channel doesn't delay the others.
+        let queues: Vec<std::sync::mpsc::Sender<Note>> = self
+            .channels
+            .into_iter()
+            .filter_map(|channel| {
+                let (tx, queue) = std::sync::mpsc::channel::<Note>();
+                std::thread::Builder::new()
+                    .name(format!("notify-{}", channel.name()))
+                    .spawn(move || {
+                        for note in queue {
+                            deliver(&channel, &note);
+                        }
+                    })
+                    .map_err(|e| warn!(error = %e, "could not start a notification worker"))
+                    .ok()
+                    .map(|_| tx)
+            })
+            .collect();
         let me = Self {
             channels: Vec::new(),
             events: self.events,
@@ -296,9 +315,8 @@ impl Notifier {
                 let Some(note) = me.note_for(&event, device.as_deref()) else {
                     continue;
                 };
-                for channel in &channels {
-                    let (channel, note) = (channel.clone(), note.clone());
-                    tokio::task::spawn_blocking(move || deliver(&channel, &note));
+                for queue in &queues {
+                    let _ = queue.send(note.clone());
                 }
             }
         });

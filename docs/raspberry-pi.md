@@ -62,6 +62,16 @@ Also set the Pi's time zone, because monthly reports use the collector's local t
 sudo timedatectl set-timezone Europe/Berlin
 ```
 
+The Pi has no battery-backed clock. After a boot (often right after an outage) its time can be
+off until it reaches a time server, which would give the first samples wrong timestamps. Make
+`time-sync.target`, which the collector's service starts after, wait for a real synchronisation,
+but at most 90 s, so the collector still starts when the internet is down:
+```bash
+sudo mkdir -p /etc/systemd/system/systemd-time-wait-sync.service.d
+printf '[Service]\nTimeoutStartSec=90\n' | sudo tee /etc/systemd/system/systemd-time-wait-sync.service.d/timeout.conf
+sudo systemctl enable systemd-time-wait-sync
+```
+
 ## 2. Install the collector
 
 Download `UPS-BMC-<version>-linux-arm64-collector.tar.gz` from the

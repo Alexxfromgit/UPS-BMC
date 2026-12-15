@@ -3,8 +3,11 @@
 [Unit]
 Description=UPS-BMC collector (UPS telemetry, outage history, notifications)
 Documentation=https://github.com/Alexxfromgit/UPS-BMC/blob/main/docs/raspberry-pi.md
-Wants=network-online.target
-After=network-online.target nut-server.service
+Wants=network-online.target time-sync.target
+# A Raspberry Pi has no battery-backed clock: wait until the time is synchronised, or the first
+# samples after a boot (typically right after an outage) get stale timestamps (review M4-2).
+# Needs systemd-time-wait-sync enabled, with a time limit (see docs/raspberry-pi.md).
+After=network-online.target time-sync.target nut-server.service
 
 [Service]
 Type=simple

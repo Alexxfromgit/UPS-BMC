@@ -74,14 +74,16 @@ struct Args {
     /// the `UPS_BMC_TOKEN` environment variable).
     #[arg(long)]
     token_file: Option<PathBuf>,
-    /// Configuration file (TOML) for remote notifications.
+    /// Configuration file (TOML) for remote notifications (default:
+    /// `collector.toml` in the per-user configuration directory, if it exists,
+    /// e.g. `%APPDATA%\UPS-BMC\config\collector.toml`).
     #[arg(long)]
     config: Option<PathBuf>,
     /// Print a new random API token and exit.
     #[arg(long)]
     generate_token: bool,
-    /// Send a test message to every notification channel in --config and exit.
-    #[arg(long, requires = "config")]
+    /// Send a test message to every notification channel in the configuration and exit.
+    #[arg(long)]
     test_notify: bool,
     /// Polling interval in milliseconds (minimum 250).
     #[arg(long, default_value_t = 1000, value_parser = clap::value_parser!(u64).range(250..))]
@@ -113,6 +115,15 @@ fn data_dir() -> Result<PathBuf> {
     let dirs = directories::ProjectDirs::from("", "", "UPS-BMC")
         .context("could not determine the user data directory")?;
     Ok(dirs.data_local_dir().to_path_buf())
+}
+
+/// `collector.toml` next to the UI's `ui.toml`. A collector started by the UI
+/// or by autostart gets no `--config`, so this is how a desktop collector
+/// finds its notification channels (review M4-1).
+fn default_config_path() -> Option<PathBuf> {
+    directories::ProjectDirs::from("", "", "UPS-BMC")
+        .map(|d| d.config_dir().join("collector.toml"))
+        .filter(|p| p.is_file())
 }
 
 fn init_logging(dir: &std::path::Path) -> Result<tracing_appender::non_blocking::WorkerGuard> {
@@ -151,8 +162,8 @@ fn setup(args: &Args) -> Result<Option<Setup>> {
         println!("{}", config::generate_token()?);
         return Ok(None);
     }
-    let file_config = match &args.config {
-        Some(path) => config::FileConfig::load(path)?,
+    let file_config = match args.config.clone().or_else(default_config_path) {
+        Some(path) => config::FileConfig::load(&path)?,
         None => config::FileConfig::default(),
     };
     let notifier = notify::Notifier::from_config(&file_config.notify)?;

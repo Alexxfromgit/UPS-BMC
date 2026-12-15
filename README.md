@@ -126,9 +126,13 @@ cargo build --release -p ups-collector -p ups-bmc
   or pass `--collector` and `--token-file`. The UI then doesn't start a local
   collector.
 - **Notifications by ntfy, Telegram or email** are sent by the collector, so
-  they work without the UI. Configure them in a TOML file passed with
-  `--config` (see [`collector.toml.example`](deploy/raspberry-pi/collector.toml.example))
-  and check them with `--test-notify`.
+  they work without the UI. Configure them in a TOML file (see
+  [`collector.toml.example`](deploy/raspberry-pi/collector.toml.example)) and
+  check them with `ups-collector --test-notify`. On Windows, save it as
+  `%APPDATA%\UPS-BMC\config\collector.toml`: the collector reads that file
+  when no `--config` is given, including when the UI starts it. It reads the
+  file at start, so after a change end `ups-collector.exe` in Task Manager and
+  open UPS-BMC again (or sign out and back in).
 - **Outages tab:** statistics cards (today, last 7 and 30 days, this month)
   and every outage with its duration, battery start → end, lowest charge,
   the UPS's runtime estimate, average load, energy used and recharge time.
