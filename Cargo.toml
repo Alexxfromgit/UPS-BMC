@@ -42,7 +42,7 @@ tungstenite = "0.30"
 # The UI and tests talk plain HTTP to a collector. The collector enables `rustls` for its own
 # HTTPS notification channels (ntfy, Telegram).
 ureq = { version = "3", default-features = false, features = ["json"] }
-getrandom = "0.3"
+getrandom = "0.4"
 lettre = { version = "0.11", default-features = false, features = ["builder", "hostname", "smtp-transport", "rustls-tls"] }
 toml = { version = "1", default-features = false, features = ["parse", "serde", "std"] }
 bitflags = "2"
