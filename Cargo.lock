@@ -5803,7 +5803,7 @@ dependencies = [
  "chrono",
  "clap",
  "directories",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "lettre",
  "serde",
  "serde_json",
